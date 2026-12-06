@@ -80,7 +80,7 @@ export function AiEngineModal({
                   {(
                     [
                       ['auto', 'Auto (Server / Key)'],
-                      ['gemini', 'Gemini 2.5 Flash'],
+                      ['gemini', 'Gemini Flash AI'],
                       ['groq', 'Groq Llama 3.3'],
                       ['keyless', 'Keyless Geo-Synthesis'],
                     ] as Array<[AiProviderPreference, string]>

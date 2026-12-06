@@ -45,6 +45,12 @@ export function resolveCredentials(req: VercelRequest): ResolvedCredentials | nu
   return null;
 }
 
+const GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash',
+  'gemini-2.5-flash-lite',
+];
+
 export async function callStructuredAI(
   creds: ResolvedCredentials,
   systemPrompt: string,
@@ -52,35 +58,42 @@ export async function callStructuredAI(
   jsonMode = true
 ): Promise<string> {
   if (creds.provider === 'gemini') {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      creds.apiKey
-    )}`;
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 0.65,
-          ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
-        },
-      }),
-    });
+    let lastError = 'Gemini request failed';
+    for (const model of GEMINI_MODELS) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        creds.apiKey
+      )}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            temperature: 0.65,
+            ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
+          },
+        }),
+      });
 
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Gemini error ${res.status}: ${errText.slice(0, 200)}`);
-    }
+      if (!res.ok) {
+        const errText = await res.text();
+        lastError = `Gemini error ${res.status}: ${errText.slice(0, 200)}`;
+        if (res.status === 404) continue;
+        throw new Error(lastError);
+      }
 
-    const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) {
-      throw new Error('Empty response from Gemini');
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) {
+        lastError = 'Empty response from Gemini';
+        continue;
+      }
+      return text;
     }
-    return text;
+    throw new Error(lastError);
   }
 
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {

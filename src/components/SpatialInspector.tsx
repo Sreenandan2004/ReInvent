@@ -84,7 +84,7 @@ export function SpatialInspector({
 
   const engineLabel =
     chronicle?.engineSource === 'gemini'
-      ? 'Gemini 2.5 Flash'
+      ? 'Gemini Flash AI'
       : chronicle?.engineSource === 'groq'
       ? 'Groq Llama 3.3'
       : 'Geo-Synthesis Engine';
